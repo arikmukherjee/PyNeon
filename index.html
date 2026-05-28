@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Python Compiler — PyNeon IDE</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- CodeMirror -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/comment/comment.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/selection/active-line.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/display/autorefresh.min.js"></script>
+  <!-- Pyodide — Python 3 in the browser via WebAssembly -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.5/full/pyodide.js"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+</head>
+<body>
+
+  <!-- Toast Container -->
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <div class="logo">
+        <span class="logo-bracket">&lt;</span>
+        <span class="logo-text">PyNeon</span>
+        <span class="logo-bracket">/&gt;</span>
+      </div>
+      <span class="nav-subtitle">Python Compiler IDE</span>
+    </div>
+
+    <div class="nav-center">
+      <div class="lang-selector">
+        <span class="lang-dot"></span>
+        <select id="lang-select" title="Language">
+          <option value="python3">Python 3 (WASM)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="nav-right">
+      <button class="nav-btn" id="theme-toggle" title="Toggle Theme">
+        <span class="btn-icon">◑</span>
+        <span class="btn-label">Theme</span>
+      </button>
+      <button class="nav-btn" id="history-btn" title="Execution History">
+        <span class="btn-icon">⏱</span>
+        <span class="btn-label">History</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Main Layout -->
+  <main class="ide-container">
+
+    <!-- Editor Panel -->
+    <section class="panel editor-panel" id="editor-panel">
+      <div class="panel-header">
+        <div class="panel-tabs">
+          <button class="tab active" id="main-tab">
+            <span class="tab-dot"></span>
+            main.py
+          </button>
+        </div>
+        <div class="panel-meta">
+          <span id="line-count">1 line</span>
+          <span class="meta-sep">·</span>
+          <span id="word-count">0 words</span>
+          <span class="meta-sep">·</span>
+          <span id="cursor-pos">Ln 1, Col 1</span>
+        </div>
+      </div>
+      <div class="editor-wrap">
+        <textarea id="code-editor"></textarea>
+      </div>
+      <div class="panel-toolbar">
+        <button class="tool-btn run-btn" id="run-btn" title="Run (Ctrl+Enter)">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          Run Code
+          <kbd>Ctrl+↵</kbd>
+        </button>
+        <button class="tool-btn" id="clear-editor-btn" title="Clear Editor">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>
+          Clear
+        </button>
+        <button class="tool-btn" id="copy-btn" title="Copy Code">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          Copy
+        </button>
+        <button class="tool-btn" id="download-btn" title="Download Code">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+          Download
+        </button>
+      </div>
+    </section>
+
+    <!-- Resizer -->
+    <div class="resizer" id="resizer" title="Drag to resize">
+      <div class="resizer-handle"></div>
+    </div>
+
+    <!-- Output Panel -->
+    <section class="panel output-panel" id="output-panel">
+      <div class="panel-header">
+        <div class="panel-tabs">
+          <button class="tab active">
+            <span class="tab-dot output-dot"></span>
+            terminal
+          </button>
+        </div>
+        <div class="panel-actions">
+          <button class="icon-btn" id="clear-output-btn" title="Clear Output">✕ clear</button>
+        </div>
+      </div>
+
+      <!-- Loading overlay -->
+      <div class="loading-overlay" id="loading-overlay" hidden>
+        <div class="loading-inner">
+          <div class="spinner"></div>
+          <span class="loading-text">Executing...</span>
+          <div class="loading-bar"><div class="loading-fill"></div></div>
+        </div>
+      </div>
+
+      <div class="output-wrap" id="output-wrap">
+        <div class="output-console" id="output-console">
+          <div class="console-welcome">
+            <span class="prompt-line">PyNeon IDE v1.0.0 — Python 3 (Pyodide/WASM)</span>
+            <span class="prompt-line dim">Press <strong>Run Code</strong> or <strong>Ctrl+Enter</strong> to execute.</span>
+            <span class="prompt-line dim">─────────────────────────────────────</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="output-footer">
+        <span id="exec-status" class="status-idle">● IDLE</span>
+        <span id="exec-time" class="exec-time"></span>
+      </div>
+    </section>
+  </main>
+
+  <!-- History Modal -->
+  <div class="modal-overlay" id="history-modal" hidden>
+    <div class="modal">
+      <div class="modal-header">
+        <span>Execution History</span>
+        <button class="modal-close" id="close-history">✕</button>
+      </div>
+      <div class="modal-body" id="history-list">
+        <p class="dim">No history yet. Run some code!</p>
+      </div>
+      <div class="modal-footer">
+        <button class="tool-btn" id="clear-history-btn">Clear History</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    Built with <span class="heart">♥</span> using HTML, CSS &amp; JavaScript &nbsp;·&nbsp; PyNeon IDE &nbsp;·&nbsp; <span id="footer-year"></span>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
